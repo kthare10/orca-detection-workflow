@@ -114,6 +114,7 @@ python3 workflow_generator.py --validation-only --validation-full  # combined ro
 | `--validation {auto,on,off}` / `--validation-full` / `--validation-only` | auto | Pod.Cast branch |
 | `--max-fetch-jobs` | 16 | DAGMan cap on concurrent S3 fetch jobs |
 | `--sif` | `Apptainer/OrcaDetection_Container.sif` | container image |
+| `--container-args` | `--unsquash` | extra `apptainer exec` flags; the default extracts the image so hosts without FUSE (OSPool glideins from a Studio annex) work, at ~15 s per job. Pass `''` to mount the SIF directly |
 
 ## Outputs (`output/<run_tag>/`)
 

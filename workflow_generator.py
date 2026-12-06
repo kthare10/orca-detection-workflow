@@ -163,8 +163,12 @@ class OrcaDetectionWorkflow:
 
     def create_transformation_catalog(self, exec_site_name="compute"):
         self.tc = TransformationCatalog()
+        # --unsquash: extract the SIF to a temporary sandbox instead of mounting
+        # it with squashfuse, so jobs also run on hosts without /dev/fuse
+        # (e.g. OSPool glideins added by a Studio annex). Costs ~15 s per job.
         container = Container("orca_detection_container", container_type=Container.SINGULARITY,
-                              image=self._sif_url(), image_site="local")
+                              image=self._sif_url(), image_site="local",
+                              arguments=self.args.container_args or None)
         self.tc.add_containers(container)
         for name, cfg in TOOL_CONFIGS.items():
             tx = Transformation(name, site=exec_site_name,
@@ -377,6 +381,9 @@ def main():
     p.add_argument("-s", "--skip-sites-catalog", action="store_true")
     p.add_argument("-e", "--execution-site-name", default="compute")
     p.add_argument("-o", "--output", default="workflow.yml")
+    p.add_argument("--container-args", default="--unsquash",
+                   help="extra apptainer exec arguments (default --unsquash, so hosts "
+                        "without FUSE work; pass '' to mount the SIF directly)")
     p.add_argument("--sif", default=None, help=f"Apptainer image (default {CONTAINER_SIF})")
 
     g = p.add_argument_group("time window")
