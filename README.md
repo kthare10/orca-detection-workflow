@@ -60,12 +60,30 @@ fetch_podcast[s] ──► detect_podcast[s] ──► score_validation ──�
 apptainer build Apptainer/OrcaDetection_Container.sif Apptainer/OrcaDetection_Container.def
 
 # 2. Known-answer smoke test (Bush Point positive + Point Robinson negative + Pod.Cast)
-python3 workflow_generator.py --test      # same as running it with no arguments
+python3 workflow_generator.py --test
 pegasus-plan --dir submit --submit -s compute -o local workflow.yml
 ```
 
-With no `--start/--end` the generator falls back to the `--test` windows, so a
-GUI launch with defaults (e.g. Pegasus AI Studio's Run form) always plans. The
+### Default run (no arguments)
+
+```bash
+python3 workflow_generator.py
+pegasus-plan --dir submit --submit -s compute -o local workflow.yml
+```
+
+With no `--start/--end`, the generator plans a demo backfill: Bush Point, Port
+Townsend and Sunset Bay, 2024-11-02 12:00–20:00Z, with noise and Pod.Cast
+validation (106 jobs; the same backfill without validation took 27 min on Studio). Results go to
+`output/demo_20241102/`. That day has a confirmed SRKW pass, so the report has
+real content:
+- 4 encounters, 13:12–18:51Z
+- cross-site links
+- ship noise
+- AU-PRC
+
+The README's Validation section checks these encounters against listener
+reports. A GUI launch with defaults (e.g. Pegasus AI Studio's Run form) gets
+this run. The
 default execution site is `compute`, as in Studio and the pegasus-gromacs
 template; use `-e condorpool` on a plain HTCondor pool.
 

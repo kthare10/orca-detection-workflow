@@ -87,6 +87,14 @@ TOOL_CONFIGS = {
 # Known-answer windows from orcahello's tests/orch_configs (Pacific local time
 # there; converted to UTC here). Bush Point is a confirmed positive, Point
 # Robinson a confirmed negative.
+# Default backfill when no --start/--end is given (e.g. a GUI launch with
+# defaults): 8 h on 2024-11-02 over three hydrophones. That day has a confirmed
+# SRKW pass, so a default run gives real encounters, cross-site links and
+# noise. Validated against Orcasound listener reports (README, Validation).
+DEFAULT_START, DEFAULT_END = "2024-11-02T12:00:00Z", "2024-11-02T20:00:00Z"
+DEFAULT_HYDROPHONES = ["rpi_bush_point", "rpi_port_townsend", "rpi_sunset_bay"]
+DEFAULT_RUN_TAG = "demo_20241102"
+
 TEST_WINDOWS = [
     ("rpi_bush_point", "2024-11-02T16:40:00Z", "2024-11-02T17:10:00Z"),
     ("rpi_point_robinson", "2025-11-01T22:15:00Z", "2025-11-01T22:45:00Z"),
@@ -441,9 +449,12 @@ def main():
         if a.start or a.end:
             p.error("backfill mode needs both --start and --end")
         # No window given (e.g. launched from a GUI with defaults): run the
-        # known-answer test windows instead of failing.
-        logger.warning("no --start/--end given; defaulting to --test (known-answer windows)")
-        a.test = True
+        # validated demo backfill instead of failing.
+        a.start, a.end = DEFAULT_START, DEFAULT_END
+        a.hydrophones = a.hydrophones or DEFAULT_HYDROPHONES
+        a.run_tag = a.run_tag or DEFAULT_RUN_TAG
+        logger.warning(f"no --start/--end given; defaulting to the demo backfill "
+                       f"{DEFAULT_START} to {DEFAULT_END} on {', '.join(a.hydrophones)}")
     if a.chunk_min * 60 % a.clip_s:
         p.error("--chunk-min must be a whole number of clips")
     if a.mode == "realtime" and a.lookback_min * 60 % a.clip_s:

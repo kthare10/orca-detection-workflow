@@ -88,10 +88,13 @@ def test_test_mode_dag(tmp_path):
     assert max(outs.values()) == 1
 
 
-def test_no_args_defaults_to_test_windows(tmp_path):
+def test_no_args_defaults_to_demo_backfill(tmp_path):
     w = gen(tmp_path)
     names = Counter(j["name"] for j in w["jobs"])
-    assert names["fetch_hls"] == 2 and names["generate_report"] == 1
+    # 3 hydrophones x 8 one-hour chunks, noise on, validation (rounds 1-2) on
+    assert names["fetch_hls"] == 24 and names["noise_psd"] == 24
+    assert names["site_summary"] == 3 and names["detect_podcast"] == 2
+    assert names["generate_report"] == 1
 
 
 @pytest.mark.parametrize("extra", [[], ["--mode", "realtime", "--now", "1796458800"],
