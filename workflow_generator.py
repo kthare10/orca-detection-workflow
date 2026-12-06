@@ -139,7 +139,7 @@ class OrcaDetectionWorkflow:
         # (free, Amazon-sponsored) open-data bucket.
         self.props["dagman.fetch.maxjobs"] = str(self.args.max_fetch_jobs)
 
-    def create_sites_catalog(self, exec_site_name="condorpool"):
+    def create_sites_catalog(self, exec_site_name="compute"):
         self.sc = SiteCatalog()
         local = Site("local").add_directories(
             Directory(Directory.SHARED_SCRATCH, self.shared_scratch_dir).add_file_servers(
@@ -161,7 +161,7 @@ class OrcaDetectionWorkflow:
                            f"apptainer build {path} {CONTAINER_DEF}")
         return "file://" + path
 
-    def create_transformation_catalog(self, exec_site_name="condorpool"):
+    def create_transformation_catalog(self, exec_site_name="compute"):
         self.tc = TransformationCatalog()
         container = Container("orca_detection_container", container_type=Container.SINGULARITY,
                               image=self._sif_url(), image_site="local")
@@ -375,7 +375,7 @@ def main():
                                 formatter_class=argparse.RawDescriptionHelpFormatter,
                                 epilog=__doc__.split("Usage:")[1])
     p.add_argument("-s", "--skip-sites-catalog", action="store_true")
-    p.add_argument("-e", "--execution-site-name", default="condorpool")
+    p.add_argument("-e", "--execution-site-name", default="compute")
     p.add_argument("-o", "--output", default="workflow.yml")
     p.add_argument("--sif", default=None, help=f"Apptainer image (default {CONTAINER_SIF})")
 
@@ -421,7 +421,12 @@ def main():
     # ---- validate before touching the Pegasus API
     wf_dir = str(Path(__file__).parent.resolve())
     if not a.test and not a.validation_only and a.mode == "backfill" and not (a.start and a.end):
-        p.error("backfill mode needs --start and --end (or use --test / --validation-only)")
+        if a.start or a.end:
+            p.error("backfill mode needs both --start and --end")
+        # No window given (e.g. launched from a GUI with defaults): run the
+        # known-answer test windows instead of failing.
+        logger.warning("no --start/--end given; defaulting to --test (known-answer windows)")
+        a.test = True
     if a.chunk_min * 60 % a.clip_s:
         p.error("--chunk-min must be a whole number of clips")
     if a.mode == "realtime" and a.lookback_min * 60 % a.clip_s:

@@ -60,9 +60,14 @@ fetch_podcast[s] ──► detect_podcast[s] ──► score_validation ──�
 apptainer build Apptainer/OrcaDetection_Container.sif Apptainer/OrcaDetection_Container.def
 
 # 2. Known-answer smoke test (Bush Point positive + Point Robinson negative + Pod.Cast)
-python3 workflow_generator.py --test
-pegasus-plan --submit -s condorpool -o local workflow.yml
+python3 workflow_generator.py --test      # same as running it with no arguments
+pegasus-plan --dir submit --submit -s compute -o local workflow.yml
 ```
+
+With no `--start/--end` the generator falls back to the `--test` windows, so a
+GUI launch with defaults (e.g. Pegasus AI Studio's Run form) always plans. The
+default execution site is `compute`, as in Studio and the pegasus-gromacs
+template; use `-e condorpool` on a plain HTCondor pool.
 
 Outputs land in `output/<run_tag>/`, with the report at
 `output/<run_tag>/report/orca_report.html`.

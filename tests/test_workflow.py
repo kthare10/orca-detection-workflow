@@ -88,6 +88,12 @@ def test_test_mode_dag(tmp_path):
     assert max(outs.values()) == 1
 
 
+def test_no_args_defaults_to_test_windows(tmp_path):
+    w = gen(tmp_path)
+    names = Counter(j["name"] for j in w["jobs"])
+    assert names["fetch_hls"] == 2 and names["generate_report"] == 1
+
+
 def test_backfill_chunking_and_skip_noise(tmp_path):
     w = gen(tmp_path, "--start", "2024-11-02T00:00Z", "--end", "2024-11-02T03:00Z",
             "--hydrophones", "rpi_bush_point", "rpi_orcasound_lab", "--skip-noise",

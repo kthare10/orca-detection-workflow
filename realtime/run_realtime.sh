@@ -15,7 +15,7 @@ cd "$WF"
 
 LOOKBACK_MIN="${LOOKBACK_MIN:-60}"
 DELAY_MIN="${DELAY_MIN:-15}"
-SITE="${SITE:-condorpool}"
+SITE="${SITE:-compute}"
 EXTRA_ARGS="${EXTRA_ARGS:-}"       # e.g. "--hydrophones rpi_orcasound_lab rpi_bush_point"
 
 [ -f .venv/bin/activate ] && source .venv/bin/activate
