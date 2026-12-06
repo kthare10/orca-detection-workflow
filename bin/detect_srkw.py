@@ -38,10 +38,17 @@ def render_spectrogram(audio_path, png_path, title, seg_rows, local_threshold):
 
     y, sr = sf.read(audio_path, dtype="float32")
     f, t, sxx = spectrogram(y, fs=sr, nperseg=2048, noverlap=1536)
+    del y
+    # Keep only 0-12 kHz and draw a raster (imshow): pcolormesh on a full-band
+    # 48 kHz clip builds millions of mesh cells and pushed one job past 6 GB.
+    fmax = min(12000.0, sr / 2)
+    keep = f <= fmax
+    db = (10 * np.log10(sxx[keep] + 1e-12)).astype(np.float32)
+    del sxx
     fig, (ax, ax2) = plt.subplots(2, 1, figsize=(12, 5.5), sharex=True,
                                   gridspec_kw={"height_ratios": [4, 1]})
-    ax.pcolormesh(t, f / 1000.0, 10 * np.log10(sxx + 1e-12), shading="auto", cmap="magma")
-    ax.set_ylim(0, min(12, sr / 2000))
+    ax.imshow(db, origin="lower", aspect="auto", cmap="magma", interpolation="nearest",
+              extent=[float(t[0]), float(t[-1]), 0.0, fmax / 1000.0])
     ax.set_ylabel("kHz")
     ax.set_title(title)
     xs = [float(r["seg_start_s"]) + float(r["seg_duration_s"]) / 2 for r in seg_rows]
