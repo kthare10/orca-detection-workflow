@@ -149,9 +149,68 @@ python3 workflow_generator.py --validation-only --validation-full  # combined ro
   bins are computed within each site, never across sites.
 - **Cross-site links are candidates.** Two encounters within the link window
   may be the same pod moving or two different pods.
-- **CPU throughput.** About 17× real time on 2 cores on an M-series laptop
-  (measured on the test window), so a 60 min chunk takes about 4 min of
-  detector time.
+- **CPU throughput.** 30–50× real time on an M-series laptop (measured on the
+  30 min test window, including spectrogram rendering), so a 60 min chunk takes
+  roughly 1–2 min of detector time. Peak memory is about 1.8 GB, under the 4 GB
+  requested.
+
+## Validation
+
+The workflow was checked in three independent ways (December 2026, on Pegasus AI
+Studio). Each check covers a part the others cannot.
+
+### 1. The scorer reproduces the published leaderboard
+
+`score_validation` re-implements orcahello's `ModelEvaluation/score.py`. Fed
+orcahello's own published submission files, it reproduces their published
+AU-PRC table exactly (12/12 values to three decimals). Upstream `score.py`
+(patched only for pandas 2) and ours also give identical results on our own
+submissions.
+
+### 2. Detector accuracy on Pod.Cast (`--validation-only --validation-full`)
+
+| AU-PRC | Round 1 (OS_SVeirs 2019) | Round 2 (OrcasoundLab 2017) | Round 3 (Port Townsend 2019) | Overall |
+|---|---|---|---|---|
+| VGGish R1to12 (published) | 0.939 | 0.834 | 0.269 | 0.681 |
+| FastAI-ResNet50 R1to7 (published) | 0.979 | 0.923 | 0.605 | 0.836 |
+| FastAI-ResNet50 R1to12 (published) | 0.977 | 0.938 | 0.700 | 0.872 |
+| **OrcaHello v1 in this workflow** | **0.956** | **0.921** | **0.670** | **0.849** |
+
+Note the round mapping: Pod.Cast "round 1" is the 2019 OS_SVeirs set and
+"round 2" is the 2017 OrcasoundLab set, despite the file names. The default
+validation branch scores rounds 1 and 2 only.
+
+### 3. Live path versus Orcasound listener reports (`tools/compare_reports.py`)
+
+Pod.Cast never exercises the HLS fetch, the decode or the UTC timing. To check
+them, a blind backfill over three hydrophones (2024-11-02 12:00–20:00Z, 1,440
+clips, full audio coverage) was compared with the "whale" reports listeners
+filed on live.orcasound.net:
+
+| Hydrophone | Listener reports | Covered by an encounter | Encounters (UTC) | Corroborated |
+|---|---|---|---|---|
+| Bush Point | 30 (16:33–17:34) | 30 | 16:33–17:18, 17:34–17:38 | 2/2 |
+| Sunset Bay | 29 (13:12–19:17) | 18 | 13:12–13:31, 18:40–18:51 | 2/2 |
+| Port Townsend | 4 (17:37–18:22) | 0 | none | – |
+
+- No uncorroborated encounters.
+- Bush Point encounter edges match the listener report span to the minute.
+- The missed reports are mostly ones listeners described as "faint", or as
+  whistles and echolocation, which this call detector was not trained on.
+  Clip confidence there was 0.37–0.57, under the 0.6 threshold.
+- Two missed "reports" are chat messages, not call reports.
+- Port Townsend is also the hardest Pod.Cast set (round 3).
+
+Run the comparison on any backfill:
+
+```bash
+python3 tools/compare_reports.py --encounters output/<run_tag>/summary/encounters.csv \
+    --clips output/<run_tag>/sites/rpi_bush_point_clips.csv --start <ISO> --end <ISO>
+```
+
+Listener reports are an imperfect reference. People report faint calls,
+whistles and repeats, and nobody may be listening at other times. So treat
+"covered" as a recall proxy and "corroborated" as a precision proxy.
 
 ## Local testing without Pegasus
 
