@@ -51,7 +51,9 @@ def table(path, sep=",", limit=200):
 def main():
     oc.setup_logging()
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("--title", default="Orcasound SRKW detection report")
+    p.add_argument("--title", default=None)
+    p.add_argument("--run-tag", default=None,
+                   help="used to build the title (Pegasus job arguments cannot contain spaces)")
     p.add_argument("--summary")
     p.add_argument("--encounters")
     p.add_argument("--links")
@@ -64,6 +66,9 @@ def main():
     p.add_argument("--output", required=True)
     a = p.parse_args()
 
+    if a.title is None:
+        a.title = ("Orcasound SRKW detection: " + a.run_tag) if a.run_tag \
+            else "Orcasound SRKW detection report"
     parts = [f"<h1>{html.escape(a.title)}</h1>"]
     if a.summary and os.path.exists(a.summary):
         with open(a.summary) as fh:

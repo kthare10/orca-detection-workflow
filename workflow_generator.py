@@ -39,6 +39,7 @@ import json
 import logging
 import math
 import os
+import re
 import sys
 import time
 from datetime import datetime, timezone
@@ -198,7 +199,8 @@ class OrcaDetectionWorkflow:
             report_inputs.update(self._validation_branch())
 
         rep = File("report/orca_report.html")
-        args = ["--title", f"Orcasound SRKW detection: {a.run_tag}", "--output", rep]
+        # Pegasus splits arguments on whitespace, so pass the tag, not a title.
+        args = ["--run-tag", a.run_tag, "--output", rep]
         inputs = [self.common]
         for flag, f in report_inputs.items():
             if isinstance(f, list):
@@ -464,6 +466,8 @@ def main():
             a.run_tag = "test"
         else:
             a.run_tag = f"{a.mode}_{utc_tag(windows[0][1])}_{utc_tag(windows[0][2])}"
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", a.run_tag):
+        p.error("--run-tag may contain only letters, digits, '.', '_' and '-'")
 
     n_chunks = sum(math.ceil((t1 - t0) / (a.chunk_min * 60)) for _, t0, t1 in windows)
     logger.info("=" * 64)

@@ -94,6 +94,17 @@ def test_no_args_defaults_to_test_windows(tmp_path):
     assert names["fetch_hls"] == 2 and names["generate_report"] == 1
 
 
+@pytest.mark.parametrize("extra", [[], ["--mode", "realtime", "--now", "1796458800"],
+                                   ["--validation-only"],
+                                   ["--start", "2024-11-02T00:00Z", "--end", "2024-11-02T02:00Z"]])
+def test_no_argument_contains_whitespace(tmp_path, extra):
+    # Pegasus splits job arguments on whitespace; a space would break argparse.
+    w = gen(tmp_path, *extra)
+    bad = [(j["id"], x) for j in w["jobs"] for x in j["arguments"]
+           if isinstance(x, str) and any(c.isspace() for c in x)]
+    assert not bad
+
+
 def test_backfill_chunking_and_skip_noise(tmp_path):
     w = gen(tmp_path, "--start", "2024-11-02T00:00Z", "--end", "2024-11-02T03:00Z",
             "--hydrophones", "rpi_bush_point", "rpi_orcasound_lab", "--skip-noise",
