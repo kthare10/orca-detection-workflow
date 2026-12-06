@@ -221,3 +221,20 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- orca-detection-workflow ---
+.venv/
+__pycache__/
+*.sif
+output/
+scratch/
+runs/
+manual_test/
+realtime/dags/
+realtime/logs/
+workflow.yml
+sites.yml
+replicas.yml
+transformations.yml
+pegasus.properties
+.pytest_cache/

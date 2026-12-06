@@ -1,0 +1,14 @@
+{
+  "_comment": "Orcasound hydrophones with HLS streams in s3://audio-orcasound-net. 'default': false keeps a node out of runs unless named with --hydrophones. The eight defaults are the sites OrcaHello runs live inference on (orcahello InferenceSystem/deploy).",
+  "hydrophones": [
+    {"id": "rpi_andrews_bay",    "name": "Andrews Bay"},
+    {"id": "rpi_bush_point",     "name": "Bush Point"},
+    {"id": "rpi_mast_center",    "name": "MaST Center"},
+    {"id": "rpi_north_sjc",      "name": "North San Juan Channel"},
+    {"id": "rpi_orcasound_lab",  "name": "Orcasound Lab"},
+    {"id": "rpi_point_robinson", "name": "Point Robinson"},
+    {"id": "rpi_port_townsend",  "name": "Port Townsend"},
+    {"id": "rpi_sunset_bay",     "name": "Sunset Bay"},
+    {"id": "rpi_lehmkuhl",       "name": "Lehmkuhl", "default": false}
+  ]
+}

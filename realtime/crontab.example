@@ -1,0 +1,7 @@
+# Near-real-time SRKW detection: one 60-minute window per hour. Windows end on the
+# hour; firing at :20 with DELAY_MIN=15 covers the previous full hour and tolerates
+# up to 5 minutes of cron jitter without gaps or double coverage.
+# Install with `crontab -e` on the Pegasus submit host. cron's PATH is minimal,
+# so make sure pegasus-plan and condor_* resolve.
+PATH=/usr/local/bin:/usr/bin:/bin
+20 * * * * /path/to/orca-detection-workflow/realtime/run_realtime.sh >> /path/to/orca-detection-workflow/realtime/logs/cron.log 2>&1

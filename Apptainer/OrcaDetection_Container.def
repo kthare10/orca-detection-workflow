@@ -1,0 +1,76 @@
+# Orca (SRKW) detection workflow container: one image for every job.
+#
+#   - OrcaHello SRKW detector v1: inference code from orcasound/orcahello
+#     (InferenceSystem/src) at a pinned commit, plus the HuggingFace weights
+#     orcasound/orcahello-srkw-detector-v1 at a pinned revision, baked in so
+#     jobs never touch the Hub (HF_HUB_OFFLINE=1)
+#   - orcasound_noise (ambient-sound-analysis) for the ship-noise branch,
+#     installed --no-deps: its requirements.txt pins a dashboard/GIS stack
+#     (taipy, geopandas, s3fs ...) and a numpy that conflicts with torch's.
+#     We install only what acoustic_util imports.
+#   - ffmpeg for HLS (MPEG-TS/AAC) decoding
+#   - curl + wget: PegasusLite downloads its worker package inside the
+#     container before the job runs; without them every job dies first.
+#
+# CPU-only torch: the detector runs at roughly 15-20x real time per 2 cores,
+# so GPUs are not worth scheduling for. Build on an x86_64 host matching the
+# workers (see ../APPTAINER.md in the workflows tree), from the workflow root:
+#
+#   apptainer build Apptainer/OrcaDetection_Container.sif Apptainer/OrcaDetection_Container.def
+
+Bootstrap: docker
+From: python:3.11-slim
+
+%post
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update && \
+        apt-get install -y --no-install-recommends \
+            curl wget ca-certificates git ffmpeg libsndfile1
+    rm -rf /var/lib/apt/lists/*
+
+    pip install --no-cache-dir --upgrade pip
+
+    # torch stack pinned to orcahello InferenceSystem/pyproject.toml, CPU wheels
+    pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu \
+        torch==2.9.1 torchaudio==2.9.1 torchvision==0.24.1
+
+    # detector runtime deps (orcahello pins) + workflow / noise / scoring deps
+    pip install --no-cache-dir \
+        numpy==2.3.5 scipy==1.17.0 librosa==0.11.0 soundfile==0.13.1 pydub==0.25.1 \
+        pyyaml==6.0.3 huggingface-hub==1.3.1 safetensors==0.7.0 \
+        pandas==2.3.3 pyarrow==18.1.0 matplotlib==3.10.8 scikit-learn==1.7.2 \
+        scikit-image==0.26.0 polars==1.38.1 plotly==6.5.0
+
+    pip install --no-cache-dir --no-deps \
+        "orcasound_noise @ git+https://github.com/orcasound/ambient-sound-analysis@9b87ce9889700f7bf525c2abbc0605913baeb406"
+
+    # orcahello inference code at a pinned commit (no submodule needed: the
+    # workflow does its own HLS access instead of using orca-hls-utils)
+    git clone https://github.com/orcasound/orcahello.git /opt/orcahello
+    cd /opt/orcahello && git checkout b181da215a1afb33e630afb6d37135aa4e0d146c
+    rm -rf /opt/orcahello/.git /opt/orcahello/ModeratorFrontEnd /opt/orcahello/ModelTraining
+
+    # model weights at a pinned HF revision
+    python -c "from huggingface_hub import snapshot_download; snapshot_download('orcasound/orcahello-srkw-detector-v1', revision='f8705749f36d65d870cc7b5d21e71802ae77059e', local_dir='/opt/orcahello-model')"
+    test -s /opt/orcahello-model/model.safetensors
+
+    # smoke check: imports resolve and the weights load
+    cd /
+    ORCAHELLO_SRC=/opt/orcahello/InferenceSystem/src python -c "import sys; sys.path.insert(0, '/opt/orcahello/InferenceSystem/src'); import torch, yaml; from safetensors.torch import load_file; from model.inference import OrcaHelloSRKWDetectorV1; cfg = yaml.safe_load(open('/opt/orcahello/InferenceSystem/model/config.yaml')); cfg['model']['device'] = 'cpu'; m = OrcaHelloSRKWDetectorV1(cfg); m.load_state_dict(load_file('/opt/orcahello-model/model.safetensors')); import orcasound_noise.pipeline.acoustic_util; print('container smoke check ok')"
+
+%environment
+    export PYTHONUNBUFFERED=1
+    export ORCAHELLO_SRC=/opt/orcahello/InferenceSystem/src
+    export ORCAHELLO_MODEL_DIR=/opt/orcahello-model
+    export HF_HUB_OFFLINE=1
+    export MPLBACKEND=Agg
+    export NUMBA_CACHE_DIR=/tmp/numba_cache
+
+%runscript
+    exec /bin/bash "$@"
+
+%labels
+    maintainer Komal Thareja <kthare10@renci.org>
+    description Orcasound SRKW detection: OrcaHello v1 detector, orcasound_noise, ffmpeg
+    orcahello.commit b181da215a1afb33e630afb6d37135aa4e0d146c
+    model.revision f8705749f36d65d870cc7b5d21e71802ae77059e
