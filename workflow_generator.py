@@ -172,23 +172,19 @@ class OrcaDetectionWorkflow:
 
     def create_transformation_catalog(self, exec_site_name="compute"):
         self.tc = TransformationCatalog()
-        # --unsquash: extract the SIF to a temporary sandbox instead of mounting
-        # it with squashfuse, so jobs also run on hosts without /dev/fuse.
-        # Costs ~15 s per job. It does not rescue OSPool glideins (e.g. a Studio
-        # annex): jobs there run nested in the glidein's container, where the
-        # TMPDIR Apptainer extracts into does not exist. So by default jobs are
-        # kept off glideins (GLIDEIN_Site defined); --allow-glideins lifts that.
+        # No extra apptainer/singularity flags: the runtime unpacks the SIF by
+        # itself where FUSE is missing, and a flag one runtime knows another may
+        # not (SDSC Expanse's SingularityPRO 3.11, which a Studio annex there
+        # uses, rejects --unsquash, so every job would fail). Jobs may land
+        # anywhere the site sends them, OSPool glideins included.
         container = Container("orca_detection_container", container_type=Container.SINGULARITY,
-                              image=self._sif_url(), image_site="local",
-                              arguments=self.args.container_args or None)
+                              image=self._sif_url(), image_site="local")
         self.tc.add_containers(container)
         for name, cfg in TOOL_CONFIGS.items():
             tx = Transformation(name, site=exec_site_name,
                                 pfn=os.path.join(self.wf_dir, "bin", f"{name}.py"),
                                 is_stageable=True, container=container)
             tx.add_pegasus_profile(memory=cfg["memory"], cores=cfg["cores"])
-            if not self.args.allow_glideins:
-                tx.add_condor_profile(requirements="(TARGET.GLIDEIN_Site =?= undefined)")
             self.tc.add_transformations(tx)
 
     def create_replica_catalog(self):
@@ -396,12 +392,6 @@ def main():
     p.add_argument("-s", "--skip-sites-catalog", action="store_true")
     p.add_argument("-e", "--execution-site-name", default="compute")
     p.add_argument("-o", "--output", default="workflow.yml")
-    p.add_argument("--allow-glideins", action="store_true",
-                   help="let jobs match OSPool glideins (e.g. a Studio annex); by default they "
-                        "are excluded because the container cannot start there")
-    p.add_argument("--container-args", default="--unsquash",
-                   help="extra apptainer exec arguments (default --unsquash, so hosts "
-                        "without FUSE work; pass '' to mount the SIF directly)")
     p.add_argument("--sif", default=None, help=f"Apptainer image (default {CONTAINER_SIF})")
 
     g = p.add_argument_group("time window")
